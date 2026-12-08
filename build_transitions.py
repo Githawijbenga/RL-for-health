@@ -8,6 +8,11 @@ WINDOW = 28            # dagen
 ACTION_MIN_H = 12      # actie = 1 als er die dag minstens 12 uur beademd is
 ANCHOR = "index_time"  # of "calendar", zie anchor_check()
 
+# herintubatiestraf (testwaarden, niet klinisch onderbouwd)
+REINTUB_PENALTY = 0.0   # in VFD-dagen; 0 = huidige reward
+REINTUB_MIN_GAP_H = 4   # kortere onderbreking = registratiegat, geen extubatie
+REINTUB_MAX_GAP_H = 48  # nieuwe start binnen dit venster telt als herintubatie
+
 
 # ---------- beademingsuren per dag ----------
 def merge_overlaps(periods):
@@ -28,6 +33,18 @@ def hours_per_day(periods, day0, n):
             b = a + pd.Timedelta(days=1)
             h[k] += max(0.0, (min(e, b) - max(s, a)).total_seconds() / 3600)
     return h
+
+
+#
+def reintubation_days(periods, day0, min_gap_h, max_gap_h):
+    """Dagindex (t.o.v. day0) waarop een nieuwe beademingsperiode start
+    na een onderbreking van min_gap_h..max_gap_h uur."""
+    days = []
+    for (_, prev_end), (start, _) in zip(periods, periods[1:]):
+        gap_h = (start - prev_end).total_seconds() / 3600
+        if min_gap_h <= gap_h <= max_gap_h:
+            days.append(int(np.floor((start - day0) / pd.Timedelta(days=1))))
+    return days
 
 
 dev = pd.read_csv("data/Device_exposure_per_visit.csv")
@@ -61,7 +78,13 @@ def anchor_check(name="train", col="m_3022875_peep_set_", n_visits=500):
 
 
 # ---------- transities bouwen ----------
-def load_split(name, norm=None):
+# penalty/min_gap_h/max_gap_h als argumenten, zodat je varianten kunt draaien
+# zonder het bestand aan te passen. None = gebruik de constanten bovenaan.
+def load_split(name, norm=None, penalty=None, min_gap_h=None, max_gap_h=None):
+    penalty = REINTUB_PENALTY if penalty is None else penalty
+    min_gap_h = REINTUB_MIN_GAP_H if min_gap_h is None else min_gap_h
+    max_gap_h = REINTUB_MAX_GAP_H if max_gap_h is None else max_gap_h
+
     steps = pd.read_csv(DIR / f"{name}_steps.csv").set_index(KEYS).sort_index()
     flags = pd.read_csv(DIR / f"{name}_flag.csv").set_index(KEYS).reindex(steps.index)
     st = pd.read_csv(DIR / f"{name}_static.csv")
@@ -80,7 +103,7 @@ def load_split(name, norm=None):
     N = (F == 3).astype(np.float32)                    # niet van toepassing
     feat = pd.DataFrame(np.c_[Z, I, N], index=steps.index)
 
-    out = {k: [] for k in ["s", "a", "r", "s2", "done", "vid", "end"]}   # NIEUW: vid, end
+    out = {k: [] for k in ["s", "a", "r", "s2", "done", "vid", "end", "reint"]}  # NIEUW: reint
     n_vis, skipped = 0, 0
     for vid, g in feat.groupby(level=0):
         if vid not in st.index or vid not in periods_by_visit:
@@ -126,22 +149,37 @@ def load_split(name, norm=None):
         else:
             r[-1] += WINDOW - 1 - last                 # na de visit: levend en vrij aangenomen
 
-        end = np.zeros(last, bool); end[-1] = True     # NIEUW: laatste stap van deze visit
+        # herintubatiestraf, na de overlijden/truncatie-aanpassingen en vóór r / WINDOW
+        reint = np.zeros(last, dtype=np.float32)
+        for k in reintubation_days(periods_by_visit[vid], day0, min_gap_h, max_gap_h):
+            t = k - 1                                  # r[t] hoort bij dag t+1
+            if 0 <= t < last:
+                reint[t] = 1.0
+        r = r - penalty * reint
+
+        end = np.zeros(last, bool); end[-1] = True     # laatste stap van deze visit
 
         out["s"].append(X[:-1]); out["s2"].append(X[1:])
         out["a"].append(a); out["r"].append(r / WINDOW); out["done"].append(done)
-        out["vid"].append(np.full(last, vid)); out["end"].append(end)          # NIEUW
+        out["vid"].append(np.full(last, vid)); out["end"].append(end)
+        out["reint"].append(reint)                     # NIEUW
+
+    # (n_vis hieronder blijft gelijk aan je oude versie)
         n_vis += 1
 
     data = {"s": np.vstack(out["s"]), "s2": np.vstack(out["s2"]),
             "a": np.concatenate(out["a"]), "r": np.concatenate(out["r"]),
             "done": np.concatenate(out["done"]),
-            "vid": np.concatenate(out["vid"]), "end": np.concatenate(out["end"])}   # NIEUW
+            "vid": np.concatenate(out["vid"]), "end": np.concatenate(out["end"]),
+            "reint": np.concatenate(out["reint"])}     # NIEUW
     print(f"{name}: {len(data['a']):,} transities uit {n_vis:,} visits | "
           f"overgeslagen: {skipped:,} | actie=1: {data['a'].mean():.1%} | "
-          f"state-dim: {data['s'].shape[1]}")
+          f"state-dim: {data['s'].shape[1]} | "
+          f"herintubaties: {int(data['reint'].sum()):,} "
+          f"(penalty={penalty}, gap={min_gap_h}-{max_gap_h} u)")   # NIEUW
     return data, norm
 
 
 if __name__ == "__main__":
     anchor_check()
+

@@ -41,6 +41,25 @@ def evaluators(ds):
     }
 
 
+# CQL-training in een eigen functie, zodat main en de sweep dezelfde
+# hyperparameters gebruiken
+def train_cql(train_ds, val_ds):
+    cql = d3rlpy.algos.DiscreteCQLConfig(
+        batch_size=512,
+        gamma=GAMMA,
+        learning_rate=3e-4,
+        alpha=1.0,
+        target_update_interval=1000,
+    ).create()
+    cql.fit(
+        train_ds,
+        n_steps=N_STEPS,
+        n_steps_per_epoch=STEPS_PER_EPOCH,
+        evaluators=evaluators(val_ds),
+    )
+    return cql
+
+
 def copy_policy(obs):
     """Voorspel dezelfde beademingsstatus als op de huidige dag."""
     obs = np.asarray(obs, dtype=np.float32)
@@ -66,11 +85,15 @@ class FQEQNetwork(nn.Module):
         return self.net(x)
 
 
-def fit_fqe(train, policy_fn, label):
+# optionele parameter rewards
+def fit_fqe(train, policy_fn, label, rewards=None):
     """Train FQE voor één vaste policy met traintransities.
 
     policy_fn neemt een NumPy-batch toestanden en geeft actie 0 of 1 terug.
     De target gebruikt steeds de actie die die policy in de volgende toestand kiest.
+
+    rewards: optioneel eigen rewardvector (al geschaald, lengte = aantal transities).
+    Standaard wordt train["r"] * REWARD_SCALE gebruikt.
     """
     required = {"s", "a", "r", "s2", "done"}
     missing = required.difference(train.keys())
@@ -87,12 +110,18 @@ def fit_fqe(train, policy_fn, label):
     states = np.asarray(train["s"], dtype=np.float32)
     next_states = np.asarray(train["s2"], dtype=np.float32)
     actions = np.asarray(train["a"], dtype=np.int64).reshape(-1)
-    rewards = (np.asarray(train["r"], dtype=np.float32).reshape(-1) * REWARD_SCALE)
+    # eigen reward of standaard de reward uit de data
+    if rewards is None:
+        rewards = np.asarray(train["r"], dtype=np.float32).reshape(-1) * REWARD_SCALE
+    else:
+        rewards = np.asarray(rewards, dtype=np.float32).reshape(-1)
     terminals = np.asarray(train["done"], dtype=np.float32).reshape(-1)
 
     n = len(states)
     if n == 0:
         raise ValueError("De trainset bevat geen transities voor FQE.")
+    if len(rewards) != n:  # NIEUW
+        raise ValueError(f"rewards heeft lengte {len(rewards)}, verwacht {n}.")
 
     q = FQEQNetwork(states.shape[1]).to(device)
     q_target = FQEQNetwork(states.shape[1]).to(device)
@@ -205,19 +234,7 @@ if __name__ == "__main__":
           len(train_ds.episodes), len(val_ds.episodes), len(test_ds.episodes))
 
     # 1. CQL trainen op train, volgen op val
-    cql = d3rlpy.algos.DiscreteCQLConfig(
-        batch_size=512,
-        gamma=GAMMA,
-        learning_rate=3e-4,
-        alpha=1.0,
-        target_update_interval=1000,
-    ).create()
-    cql.fit(
-        train_ds,
-        n_steps=N_STEPS,
-        n_steps_per_epoch=STEPS_PER_EPOCH,
-        evaluators=evaluators(val_ds),
-    )
+    cql = train_cql(train_ds, val_ds)  # via train_cql()
     cql.save("cql_model.d3")
 
     def cql_policy(obs):
