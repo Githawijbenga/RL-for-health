@@ -19,3 +19,6 @@ wandb/
 *.pth
 *.key
 *.pem
+
+
+d3rlpy_logs/

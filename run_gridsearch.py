@@ -28,7 +28,7 @@ from build_transitions import load_split
 # ---------------------------------------------------------------------
 GRID = "coarse"          # "coarse" (6 cellen) of "full" (24 cellen)
 QUICK = False            # True = smoke test met 1000 stappen
-SEEDS = [42]             # later uitbreiden, bijv. [42, 43, 44]
+SEEDS = [42, 43, 44]             # later uitbreiden, bijv. [42, 43, 44]
 N_BOOTSTRAP = 2000
 BOOTSTRAP_SEED = 20261208
 
