@@ -15,7 +15,7 @@ REINTUB_MAX_GAP_H = 48  # nieuwe start binnen dit venster telt als herintubatie
 PENALTY_AT = "extubation"   # "extubation" = op de extubatiebeslissing; "reintubation" = oude plek
 
 
-# ---------- beademingsuren per dag ----------
+# beademingsuren per dag
 def merge_overlaps(periods):
     out = []
     for s, e in sorted(periods):
@@ -86,7 +86,7 @@ periods_by_visit = {
 }
 
 
-# ---------- controle: wanneer begint step 0? ----------
+# controle: wanneer begint step 0?
 def anchor_check(name="train", col="m_3022875_peep_set_", n_visits=500):
     flags = pd.read_csv(DIR / f"{name}_flag.csv").set_index(KEYS)
     st = pd.read_csv(DIR / f"{name}_static.csv").set_index("visit_occurrence_id")
@@ -106,7 +106,7 @@ def anchor_check(name="train", col="m_3022875_peep_set_", n_visits=500):
         print(anchor, round(float(np.mean(ok)), 3))
 
 
-# ---------- transities bouwen ----------
+#transities bouwen 
 # penalty/min_gap_h/max_gap_h als argumenten, zodat je varianten kunt draaien
 # zonder het bestand aan te passen. None = gebruik de constanten bovenaan.
 def load_split(name, norm=None, penalty=None, min_gap_h=None, max_gap_h=None, penalty_at=None):

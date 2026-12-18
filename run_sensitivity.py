@@ -12,7 +12,7 @@ Per variant and seed: clinician-BC is refitted (actions/states change), CQL is t
 on the penalized reward, and all FQE's use the unpenalized VFD reward plus the
 reintubation marker, exactly as in run_gridsearch.py.
 
-Put this file next to build_transitions.py and CQL_FQE_patient_bootstrap.py and run:
+To run:
     .venv/bin/python -u run_sensitivity.py > sens_log.txt 2>&1
     .venv/bin/python -u run_sensitivity.py summary      # only rebuild the table
 Each (variant, seed) is saved as soon as it is done, so a restart resumes.
@@ -29,9 +29,7 @@ import pandas as pd
 import build_transitions as bt
 import CQL_FQE_patient_bootstrap as E
 
-# ---------------------------------------------------------------------
-# Settings
-# ---------------------------------------------------------------------
+# settings
 QUICK = False             # True = smoke test (few steps, 1 seed, 2 variants)
 PENALTY = 8
 ALPHA = 0.1
@@ -64,9 +62,7 @@ if QUICK:
 OUT.mkdir(parents=True, exist_ok=True)
 
 
-# ---------------------------------------------------------------------
-# Data per variant
-# ---------------------------------------------------------------------
+# data per variant
 def load_variant(cfg, split, penalty, norm=None):
     """load_split with the variant's settings; restores nothing, so always set all."""
     bt.ACTION_MIN_H = cfg["action_min_h"]
@@ -83,9 +79,7 @@ def load_variant(cfg, split, penalty, norm=None):
     return data, norm
 
 
-# ---------------------------------------------------------------------
-# One variant
-# ---------------------------------------------------------------------
+# one variant
 def run_variant(name, overrides):
     cfg = {**DEFAULTS, **overrides}
     vdir = OUT / name
@@ -159,9 +153,7 @@ def run_variant(name, overrides):
         print(f"      klaar in {(time.time() - t0) / 60:.1f} min")
 
 
-# ---------------------------------------------------------------------
-# Summary
-# ---------------------------------------------------------------------
+# summary
 def boot(cubes):
     """Paired nested bootstrap over seeds and patients. cubes: list of [S, P] arrays."""
     rng = np.random.default_rng(BOOTSTRAP_SEED)

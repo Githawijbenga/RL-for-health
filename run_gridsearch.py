@@ -23,9 +23,7 @@ import pandas as pd
 import CQL_FQE_patient_bootstrap as E
 from build_transitions import load_split
 
-# ---------------------------------------------------------------------
-# Instellingen
-# ---------------------------------------------------------------------
+# settings
 GRID = "coarse"          # "coarse" (6 cellen) of "full" (24 cellen)
 QUICK = False            # True = smoke test met 1000 stappen
 SEEDS = [42, 43, 44]             # later uitbreiden, bijv. [42, 43, 44]
@@ -57,9 +55,7 @@ def tag(p, alpha):
     return f"p{p}_a{alpha}"
 
 
-# ---------------------------------------------------------------------
-# Training en evaluatie
-# ---------------------------------------------------------------------
+# train and evaluation
 def train_cql(train_ds, alpha):
     model = d3rlpy.algos.DiscreteCQLConfig(
         batch_size=E.BATCH_SIZE_CQL,
@@ -137,9 +133,7 @@ def run_cell(p, alpha, seed, norm, train0, val, patients):
     )
 
 
-# ---------------------------------------------------------------------
-# Samenvatting met geneste bootstrap
-# ---------------------------------------------------------------------
+#summary
 def load_cubes(patients):
     cells = [(p, a) for p in PENALTIES for a in ALPHAS]
     labels = ["clinician-BC", "copy-forward"] + [f"CQL p={p} a={a}" for p, a in cells]
@@ -230,9 +224,7 @@ def summarize(patients, val):
           "FQE-waarden zijn dan minder betrouwbaar.")
 
 
-# ---------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------
+# main
 def main(mode="run"):
     E.check_patient_disjointness()
 

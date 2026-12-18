@@ -25,9 +25,7 @@ import torch.nn.functional as F
 
 from build_transitions import DIR, load_split
 
-# ---------------------------------------------------------------------
-# Settings
-# ---------------------------------------------------------------------
+# settings
 REWARD_SCALE = 28.0
 GAMMA = 0.99
 POLICY_SEEDS = [42, 43]
@@ -48,10 +46,7 @@ RUN_TEST = False
 
 DEVICE = torch.device("cpu")
 
-
-# ---------------------------------------------------------------------
-# Metadata: keep patient IDs and verify that partitions are patient-disjoint
-# ---------------------------------------------------------------------
+# metadata
 def check_patient_disjointness():
     parts = []
     for name in ["train", "val", "test"]:
@@ -101,9 +96,7 @@ def attach_patient_ids(data, split_name):
     return data
 
 
-# ---------------------------------------------------------------------
-# d3rlpy dataset and action policies
-# ---------------------------------------------------------------------
+# d3rlpy 
 def to_mdp(data):
     return d3rlpy.dataset.MDPDataset(
         observations=np.asarray(data["s"], dtype=np.float32),
@@ -186,10 +179,7 @@ def fit_clinician_behavior_policy(train, seed):
 
     return model, clinician_probs
 
-
-# ---------------------------------------------------------------------
-# Fitted Q Evaluation
-# ---------------------------------------------------------------------
+# fitted Q eval
 class FQEQNetwork(nn.Module):
     def __init__(self, state_dim, action_size=2):
         super().__init__()
@@ -277,9 +267,8 @@ def fit_fqe(train, policy_probs_fn, label, seed, rewards=None):
     return q.eval()
 
 
-# ---------------------------------------------------------------------
-# Initial states, patient-level values, and discounted observed benchmark
-# ---------------------------------------------------------------------
+# initial states, patient-level values, and discounted observed benchmark
+
 def episode_start_indices(data):
     """Find first transition in each contiguous visit trajectory."""
     vids = np.asarray(data["vid"]).astype(str)
@@ -362,9 +351,7 @@ def bootstrap_summary(value_cube, policy_names, patient_ids, n_boot=N_BOOTSTRAP)
     return point, draws
 
 
-# ---------------------------------------------------------------------
-# Main evaluation
-# ---------------------------------------------------------------------
+# main eval
 def main():
     check_patient_disjointness()
 
